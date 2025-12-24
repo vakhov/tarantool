@@ -13,6 +13,7 @@
 
 #include <stdint.h>
 #include <string.h>
+#include "tt_static.h"
 
 /** Zeroed by the linker. */
 const struct tt_ulid ulid_nil;
@@ -86,6 +87,25 @@ tt_ulid_from_string(const char *in, struct tt_ulid *u)
 
 	int rc = base32_crockford_decode(in, u->bytes, ULID_LEN);
 	return rc == 0 ? 0 : 1;
+}
+
+char *
+tt_ulid_str(const struct tt_ulid *uu)
+{
+	assert(TT_STATIC_BUF_LEN > ULID_STR_LEN);
+	char *buf = tt_static_buf();
+	tt_ulid_to_string(uu, buf);
+	return buf;
+}
+
+int
+tt_ulid_from_strl(const char *in, size_t len, struct tt_ulid *uu)
+{
+	if (len != ULID_STR_LEN)
+		return 1;
+	char buf[ULID_STR_LEN + 1];
+	snprintf(buf, sizeof(buf), "%.*s", (int) len, in);
+	return tt_ulid_from_string(buf, uu);
 }
 
 void

@@ -35,6 +35,7 @@
 #include "mp_arrow.h"
 #include "mp_decimal.h"
 #include "mp_error.h"
+#include "mp_ulid.h"
 #include "mp_uuid.h"
 #include "mp_datetime.h"
 #include "mp_interval.h"
@@ -55,6 +56,8 @@ msgpack_fprint_ext(FILE *file, const char **data, int depth)
 	switch(type) {
 	case MP_DECIMAL:
 		return mp_fprint_decimal(file, data, len);
+	case MP_ULID:
+		return mp_fprint_ulid(file, data, len);
 	case MP_UUID:
 		return mp_fprint_uuid(file, data, len);
 	case MP_DATETIME:
@@ -80,6 +83,8 @@ msgpack_snprint_ext(char *buf, int size, const char **data, int depth)
 	switch(type) {
 	case MP_DECIMAL:
 		return mp_snprint_decimal(buf, size, data, len);
+	case MP_ULID:
+		return mp_snprint_ulid(buf, size, data, len);
 	case MP_UUID:
 		return mp_snprint_uuid(buf, size, data, len);
 	case MP_DATETIME:
@@ -105,6 +110,13 @@ msgpack_check_ext_data(int8_t type, const char *data, uint32_t len)
 		if (mp_validate_decimal(data, len) != 0) {
 			diag_set(ClientError, ER_INVALID_MSGPACK,
 				 "cannot unpack decimal");
+			return -1;
+		}
+		return 0;
+	case MP_ULID:
+		if (mp_validate_ulid(data, len) != 0) {
+			diag_set(ClientError, ER_INVALID_MSGPACK,
+				 "cannot unpack ulid");
 			return -1;
 		}
 		return 0;

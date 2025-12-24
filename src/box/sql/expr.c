@@ -3258,9 +3258,10 @@ expr_code_map(struct Parse *parser, struct Expr *expr, int reg)
 		enum field_type type = sql_expr_type(expr);
 		if (expr->op != TK_VARIABLE && type != FIELD_TYPE_INTEGER &&
 		    type != FIELD_TYPE_UNSIGNED && type != FIELD_TYPE_STRING &&
-		    type != FIELD_TYPE_UUID) {
+		    type != FIELD_TYPE_UUID && type != FIELD_TYPE_ULID) {
 			diag_set(ClientError, ER_SQL_PARSER_GENERIC, "Only "
-				 "integer, string and uuid can be keys in map");
+				 "integer, string, uuid and ulid can be keys "
+				 "in map");
 			parser->is_aborted = true;
 			return;
 		}

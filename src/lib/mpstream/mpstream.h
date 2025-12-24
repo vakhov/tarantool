@@ -17,6 +17,7 @@
 extern "C" {
 #endif /* defined(__cplusplus) */
 
+struct tt_ulid;
 struct tt_uuid;
 struct datetime;
 struct interval;
@@ -136,6 +137,9 @@ mpstream_encode_binl(struct mpstream *stream, uint32_t len);
 
 void
 mpstream_encode_decimal(struct mpstream *stream, const decimal_t *val);
+
+void
+mpstream_encode_ulid(struct mpstream *stream, const struct tt_ulid *u);
 
 void
 mpstream_encode_uuid(struct mpstream *stream, const struct tt_uuid *uuid);

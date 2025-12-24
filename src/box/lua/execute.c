@@ -367,6 +367,10 @@ lua_sql_bind_decode(struct lua_State *L, struct sql_bind *bind, int idx, int i)
 			bind->uuid = *field.uuidval;
 			break;
 		}
+		if (field.ext_type == MP_ULID) {
+			bind->ulid = *field.ulidval;
+			break;
+		}
 		if (field.ext_type == MP_DECIMAL) {
 			bind->dec = *field.decval;
 			break;

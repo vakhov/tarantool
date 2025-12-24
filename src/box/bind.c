@@ -38,6 +38,7 @@
 #include "mp_datetime.h"
 #include "mp_decimal.h"
 #include "mp_uuid.h"
+#include "mp_ulid.h"
 
 const char *
 sql_bind_name(const struct sql_bind *bind)
@@ -121,6 +122,9 @@ sql_bind_decode(struct sql_bind *bind, int i, const char **packet)
 		case MP_INTERVAL:
 			VERIFY(interval_unpack(packet, size,
 					       &bind->itv) != NULL);
+			break;
+		case MP_ULID:
+			VERIFY(ulid_unpack(packet, size, &bind->ulid) != NULL);
 			break;
 		default:
 			diag_set(ClientError, ER_SQL_BIND_TYPE, "USERDATA",
@@ -222,6 +226,8 @@ sql_bind_column(struct Vdbe *stmt, const struct sql_bind *p, uint32_t pos)
 			return sql_bind_datetime(stmt, pos, &p->dt);
 		case MP_INTERVAL:
 			return sql_bind_interval(stmt, pos, &p->itv);
+		case MP_ULID:
+			return sql_bind_ulid(stmt, pos, &p->ulid);
 		default:
 			unreachable();
 		}

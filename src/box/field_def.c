@@ -34,8 +34,10 @@
 #include "trivia/util.h"
 #include "key_def.h"
 #include "mp_extension_types.h"
+#include "mp_ulid.h"
 #include "mp_uuid.h"
 #include "schema_def.h"
+#include "tt_ulid.h"
 #include "tt_uuid.h"
 #include "tt_static.h"
 #include "tuple_constraint_def.h"
@@ -79,6 +81,7 @@ const uint32_t field_mp_type[] = {
 		(1U << MP_FLOAT) | (1U << MP_DOUBLE) | (1U << MP_STR) |
 		(1U << MP_BIN) | (1U << MP_BOOL),
 	/* [FIELD_TYPE_DECIMAL]  =  */ 0, /* only MP_DECIMAL is supported */
+	/* [FIELD_TYPE_ULID]     =  */ 0, /* only MP_ULID is supported */
 	/* [FIELD_TYPE_UUID]     =  */ 0, /* only MP_UUID is supported */
 	/* [FIELD_TYPE_DATETIME] =  */ 0, /* only MP_DATETIME is supported */
 	/* [FIELD_TYPE_INTERVAL] =  */ 0,
@@ -113,8 +116,9 @@ const uint32_t field_ext_type[] = {
 	/* [FIELD_TYPE_BOOLEAN]   = */ 0,
 	/* [FIELD_TYPE_VARBINARY] = */ 0,
 	/* [FIELD_TYPE_SCALAR]    = */ (1U << MP_DECIMAL) | (1U << MP_UUID) |
-		(1U << MP_DATETIME),
+		(1U << MP_DATETIME) | (1U << MP_ULID),
 	/* [FIELD_TYPE_DECIMAL]   = */ 1U << MP_DECIMAL,
+	/* [FIELD_TYPE_ULID]      = */ 1U << MP_ULID,
 	/* [FIELD_TYPE_UUID]      = */ 1U << MP_UUID,
 	/* [FIELD_TYPE_DATETIME]  = */ 1U << MP_DATETIME,
 	/* [FIELD_TYPE_INTERVAL]  = */ 1U << MP_INTERVAL,
@@ -150,6 +154,7 @@ const char *field_type_strs[] = {
 	/* [FIELD_TYPE_VARBINARY] = */"varbinary",
 	/* [FIELD_TYPE_SCALAR]   = */ "scalar",
 	/* [FIELD_TYPE_DECIMAL]  = */ "decimal",
+	/* [FIELD_TYPE_ULID]     = */ "ulid",
 	/* [FIELD_TYPE_UUID]     = */ "uuid",
 	/* [FIELD_TYPE_DATETIME] = */ "datetime",
 	/* [FIELD_TYPE_INTERVAL] = */ "interval",
@@ -188,6 +193,7 @@ const bool field_type_is_fixed_signed[] = {
 	/* [FIELD_TYPE_VARBINARY] = */ false,
 	/* [FIELD_TYPE_SCALAR]    = */ false,
 	/* [FIELD_TYPE_DECIMAL]   = */ false,
+	/* [FIELD_TYPE_ULID]      = */ false,
 	/* [FIELD_TYPE_UUID]      = */ false,
 	/* [FIELD_TYPE_DATETIME]  = */ false,
 	/* [FIELD_TYPE_INTERVAL]  = */ false,
@@ -226,6 +232,7 @@ const bool field_type_is_fixed_unsigned[] = {
 	/* [FIELD_TYPE_VARBINARY] = */ false,
 	/* [FIELD_TYPE_SCALAR]    = */ false,
 	/* [FIELD_TYPE_DECIMAL]   = */ false,
+	/* [FIELD_TYPE_ULID]      = */ false,
 	/* [FIELD_TYPE_UUID]      = */ false,
 	/* [FIELD_TYPE_DATETIME]  = */ false,
 	/* [FIELD_TYPE_INTERVAL]  = */ false,
@@ -261,6 +268,7 @@ const int64_t field_type_min_value[] = {
 	/* [FIELD_TYPE_VARBINARY] = */ 0,
 	/* [FIELD_TYPE_SCALAR]    = */ 0,
 	/* [FIELD_TYPE_DECIMAL]   = */ 0,
+	/* [FIELD_TYPE_ULID]      = */ 0,
 	/* [FIELD_TYPE_UUID]      = */ 0,
 	/* [FIELD_TYPE_DATETIME]  = */ 0,
 	/* [FIELD_TYPE_INTERVAL]  = */ 0,
@@ -296,6 +304,7 @@ const uint64_t field_type_max_value[] = {
 	/* [FIELD_TYPE_VARBINARY] = */ 0,
 	/* [FIELD_TYPE_SCALAR]    = */ 0,
 	/* [FIELD_TYPE_DECIMAL]   = */ 0,
+	/* [FIELD_TYPE_ULID]      = */ 0,
 	/* [FIELD_TYPE_UUID]      = */ 0,
 	/* [FIELD_TYPE_DATETIME]  = */ 0,
 	/* [FIELD_TYPE_INTERVAL]  = */ 0,
@@ -331,6 +340,7 @@ const bool field_type_is_fixed_decimal[] = {
 	/* [FIELD_TYPE_VARBINARY] = */ false,
 	/* [FIELD_TYPE_SCALAR]    = */ false,
 	/* [FIELD_TYPE_DECIMAL]   = */ false,
+	/* [FIELD_TYPE_ULID]      = */ false,
 	/* [FIELD_TYPE_UUID]      = */ false,
 	/* [FIELD_TYPE_DATETIME]  = */ false,
 	/* [FIELD_TYPE_INTERVAL]  = */ false,
@@ -367,6 +377,7 @@ const int field_type_decimal_precision[] = {
 	/* [FIELD_TYPE_VARBINARY] = */ 0,
 	/* [FIELD_TYPE_SCALAR]    = */ 0,
 	/* [FIELD_TYPE_DECIMAL]   = */ 0,
+	/* [FIELD_TYPE_ULID]      = */ 0,
 	/* [FIELD_TYPE_UUID]      = */ 0,
 	/* [FIELD_TYPE_DATETIME]  = */ 0,
 	/* [FIELD_TYPE_INTERVAL]  = */ 0,

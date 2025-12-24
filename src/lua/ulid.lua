@@ -5,9 +5,6 @@ local buffer = require('buffer')
 local builtin = ffi.C
 
 ffi.cdef[[
-struct tt_ulid {
-    unsigned char bytes[16];
-};
 int
 tt_ulid_create(struct tt_ulid *u);
 int
@@ -195,7 +192,7 @@ local ulid_mt = {
 ffi.metatype(ulid_t, ulid_mt)
 
 return setmetatable({
-    NULL        = builtin.ulid_nil;
+    NULL        = ffi.new('struct tt_ulid', builtin.ulid_nil);
     new         = ulid_new;
     fromstr     = ulid_fromstr;
     frombin     = ulid_frombin;

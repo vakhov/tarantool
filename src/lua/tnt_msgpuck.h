@@ -44,6 +44,7 @@ extern "C" {
 #include "mp_datetime.h"
 #include "mp_decimal.h"
 #include "box/mp_error.h"
+#include "mp_ulid.h"
 #include "mp_uuid.h"
 
 struct interval;
@@ -53,6 +54,12 @@ tnt_mp_encode_decimal(char *data, const decimal_t *dec);
 
 uint32_t
 tnt_mp_sizeof_decimal(const decimal_t *dec);
+
+char *
+tnt_mp_encode_ulid(char *data, const struct tt_ulid *ulid);
+
+uint32_t
+tnt_mp_sizeof_ulid(void);
 
 char *
 tnt_mp_encode_uuid(char *data, const struct tt_uuid *uuid);

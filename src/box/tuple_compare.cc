@@ -36,6 +36,7 @@
 #include <math.h>
 #include "mp_decimal.h"
 #include "mp_extension_types.h"
+#include "mp_ulid.h"
 #include "mp_uuid.h"
 #include "mp_datetime.h"
 
@@ -57,6 +58,7 @@ enum mp_class {
 	MP_CLASS_NUMBER,
 	MP_CLASS_STR,
 	MP_CLASS_BIN,
+	MP_CLASS_ULID,
 	MP_CLASS_UUID,
 	MP_CLASS_DATETIME,
 	MP_CLASS_INTERVAL,
@@ -87,7 +89,13 @@ static enum mp_class mp_ext_classes[] = {
 	/* .MP_DATETIME		 = */ MP_CLASS_DATETIME,
 	/* .MP_COMPRESSION	 = */ mp_class_max,
 	/* .MP_INTERVAL		 = */ MP_CLASS_INTERVAL,
+	/* .MP_TUPLE             = */ mp_class_max,
+	/* .MP_ARROW             = */ mp_class_max,
+	/* .MP_ULID              = */ MP_CLASS_ULID,
 };
+
+static_assert(lengthof(mp_ext_classes) == mp_extension_type_MAX,
+	      "mp_ext_classes must cover all extension types");
 
 static enum mp_class
 mp_classof(enum mp_type type)
@@ -399,6 +407,17 @@ mp_compare_bin(const char *field_a, const char *field_b)
 }
 
 static inline int
+mp_compare_ulid(const char *field_a, const char *field_b)
+{
+	/*
+	 * ULID is 16 bytes and uses big-endian layout, so memcmp is enough.
+	 * fixext16 header is 2 bytes (type + len).
+	 */
+	return memcmp(field_a + 2, field_b + 2, ULID_LEN);
+}
+
+
+static inline int
 mp_compare_uuid(const char *field_a, const char *field_b)
 {
 	/*
@@ -431,6 +450,7 @@ static mp_compare_f mp_class_comparators[] = {
 	/* .MP_CLASS_NUMBER = */ mp_compare_number,
 	/* .MP_CLASS_STR    = */ mp_compare_str,
 	/* .MP_CLASS_BIN    = */ mp_compare_bin,
+	/* .MP_CLASS_ULID   = */ mp_compare_ulid,
 	/* .MP_CLASS_UUID   = */ mp_compare_uuid,
 	/* .MP_CLASS_DATETIME=*/ mp_compare_datetime,
 	/* .MP_CLASS_INTERVAL=*/ NULL,
@@ -527,6 +547,8 @@ tuple_compare_field(const char *field_a, const char *field_b,
 	case FIELD_TYPE_DECIMAL128:
 	case FIELD_TYPE_DECIMAL256:
 		return mp_compare_decimal(field_a, field_b);
+	case FIELD_TYPE_ULID:
+		return mp_compare_ulid(field_a, field_b);
 	case FIELD_TYPE_UUID:
 		return mp_compare_uuid(field_a, field_b);
 	case FIELD_TYPE_DATETIME:
@@ -584,6 +606,8 @@ tuple_compare_field_with_type(const char *field_a, enum mp_type a_type,
 	case FIELD_TYPE_DECIMAL256:
 		return mp_compare_number_with_type(field_a, a_type,
 						   field_b, b_type);
+	case FIELD_TYPE_ULID:
+		return mp_compare_ulid(field_a, field_b);
 	case FIELD_TYPE_UUID:
 		return mp_compare_uuid(field_a, field_b);
 	case FIELD_TYPE_DATETIME:
@@ -1722,6 +1746,21 @@ hint_decimal(decimal_t *dec)
 }
 
 static inline hint_t
+hint_ulid_raw(const char *data)
+{
+	/*
+	 * Packed UUID fields are big-endian and are stored in the
+	 * order allowing lexicographical comparison, so the first
+	 * 8 bytes of the packed representation constitute a big
+	 * endian unsigned integer. Use it as a hint.
+	 */
+	uint64_t val = mp_load_u64(&data);
+	/* Make space for class representation. */
+	val >>= HINT_CLASS_BITS;
+	return hint_create(MP_CLASS_ULID, val);
+}
+
+static inline hint_t
 hint_uuid_raw(const char *data)
 {
 	/*
@@ -1896,6 +1935,17 @@ field_hint_decimal(const char *field)
 }
 
 static inline hint_t
+field_hint_ulid(const char *field)
+{
+	assert(mp_typeof(*field) == MP_EXT);
+	int8_t type;
+	uint32_t len;
+	const char *data = mp_decode_ext(&field, &type, &len);
+	assert(type == MP_ULID && len == ULID_PACKED_LEN);
+	return hint_ulid_raw(data);
+}
+
+static inline hint_t
 field_hint_uuid(const char *field)
 {
 	assert(mp_typeof(*field) == MP_EXT);
@@ -1966,6 +2016,8 @@ field_hint_scalar(const char *field, struct coll *coll)
 			decimal_t dec;
 			return hint_decimal(decimal_unpack(&field, len, &dec));
 		}
+		case MP_ULID:
+			return hint_ulid_raw(field);
 		case MP_UUID:
 			return hint_uuid_raw(field);
 		case MP_DATETIME:
@@ -2023,6 +2075,8 @@ field_hint(const char *field, struct coll *coll)
 	case FIELD_TYPE_DECIMAL128:
 	case FIELD_TYPE_DECIMAL256:
 		return field_hint_decimal(field);
+	case FIELD_TYPE_ULID:
+		return field_hint_ulid(field);
 	case FIELD_TYPE_UUID:
 		return field_hint_uuid(field);
 	case FIELD_TYPE_DATETIME:
@@ -2152,6 +2206,9 @@ key_def_set_hint_func(struct key_def *def)
 	case FIELD_TYPE_DECIMAL128:
 	case FIELD_TYPE_DECIMAL256:
 		key_def_set_hint_func<FIELD_TYPE_DECIMAL>(def);
+		break;
+	case FIELD_TYPE_ULID:
+		key_def_set_hint_func<FIELD_TYPE_ULID>(def);
 		break;
 	case FIELD_TYPE_UUID:
 		key_def_set_hint_func<FIELD_TYPE_UUID>(def);

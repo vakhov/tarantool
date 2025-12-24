@@ -60,6 +60,7 @@ extern "C" {
 struct lua_State;
 struct ibuf;
 typedef struct ibuf box_ibuf_t;
+struct tt_ulid;
 struct tt_uuid;
 struct datetime;
 struct vclock;
@@ -76,6 +77,7 @@ extern uint32_t CTID_CHAR_PTR;
 extern uint32_t CTID_CONST_CHAR_PTR;
 /** Type ID of struct varbinary. */
 extern uint32_t CTID_VARBINARY;
+extern uint32_t CTID_ULID;
 extern uint32_t CTID_UUID;
 extern uint32_t CTID_DATETIME;
 /** Type ID of struct interval. */
@@ -109,10 +111,26 @@ void
 luaT_pushvclock(struct lua_State *L, const struct vclock *vclock);
 
 /**
+ * Allocate a new ulid on the Lua stack and return a pointer to it.
+ */
+struct tt_ulid *
+luaT_newulid(struct lua_State *L);
+
+/**
  * Allocate a new uuid on the Lua stack and return a pointer to it.
  */
 struct tt_uuid *
 luaT_newuuid(struct lua_State *L);
+
+/**
+ * Allocate a new uuid on the Lua stack with copy of given
+ * uuid and return a pointer to it.
+ */
+struct tt_ulid *
+luaT_pushulid(struct lua_State *L, const struct tt_ulid *ulid);
+
+void
+luaT_pushulidstr(struct lua_State *L, const struct tt_ulid *ulid);
 
 /**
  * Allocate a new uuid on the Lua stack with copy of given

@@ -272,6 +272,7 @@ struct sql_vfs {
 #define SQL_LIMIT_LIKE_PATTERN_LENGTH       8
 #define SQL_LIMIT_TRIGGER_DEPTH             9
 
+struct tt_ulid;
 struct tt_uuid;
 struct sql_key_info;
 
@@ -534,6 +535,10 @@ sql_bind_array_static(struct Vdbe *v, int i, const char *str, uint32_t size);
 /** Perform map parameter binding for the sql statement. */
 int
 sql_bind_map_static(struct Vdbe *v, int i, const char *str, uint32_t size);
+
+/** Perform ULID parameter binding for the sql statement. */
+int
+sql_bind_ulid(struct Vdbe *v, int i, const struct tt_ulid *ulid);
 
 /** Perform UUID parameter binding for the sql statement. */
 int

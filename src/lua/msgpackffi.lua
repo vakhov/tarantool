@@ -25,6 +25,10 @@ tnt_mp_encode_decimal(char *data, decimal_t *dec);
 uint32_t
 tnt_mp_sizeof_decimal(const decimal_t *dec);
 char *
+tnt_mp_encode_ulid(char *data, const struct tt_ulid *ulid);
+uint32_t
+tnt_mp_sizeof_ulid();
+char *
 tnt_mp_encode_uuid(char *data, const struct tt_uuid *uuid);
 uint32_t
 tnt_mp_sizeof_uuid();
@@ -48,6 +52,8 @@ uint32_t
 tnt_mp_decode_extl(const char **data, int8_t *type);
 decimal_t *
 decimal_unpack(const char **data, uint32_t len, decimal_t *dec);
+struct tt_ulid *
+ulid_unpack(const char **data, uint32_t len, struct tt_ulid *ulid);
 struct tt_uuid *
 uuid_unpack(const char **data, uint32_t len, struct tt_uuid *uuid);
 struct error *
@@ -157,6 +163,11 @@ end
 local function encode_decimal(buf, num)
     local p = buf:alloc(builtin.tnt_mp_sizeof_decimal(num))
     builtin.tnt_mp_encode_decimal(p, num)
+end
+
+local function encode_ulid(buf, ulid)
+    local p = buf:alloc(builtin.tnt_mp_sizeof_ulid())
+    builtin.tnt_mp_encode_ulid(p, ulid)
 end
 
 local function encode_uuid(buf, uuid)
@@ -383,6 +394,7 @@ on_encode(ffi.typeof('float'), encode_float)
 on_encode(ffi.typeof('double'), encode_double)
 on_encode(ffi.typeof('struct varbinary'), encode_bin)
 on_encode(ffi.typeof('decimal_t'), encode_decimal)
+on_encode(ffi.typeof('struct tt_ulid'), encode_ulid)
 on_encode(ffi.typeof('struct tt_uuid'), encode_uuid)
 on_encode(ffi.typeof('const struct error &'), encode_error)
 on_encode(ffi.typeof('struct datetime'), encode_datetime)
@@ -615,6 +627,12 @@ local ext_decoder = {
         builtin.tnt_interval_unpack(data, len, itv)
         return itv
     end,
+    -- MP_ULID = 9
+    [9] = function(data, len)
+        local ulid = ffi.new("struct tt_ulid")
+        builtin.ulid_unpack(data, len, ulid)
+        return ulid
+    end
 }
 
 local function decode_ext(data)

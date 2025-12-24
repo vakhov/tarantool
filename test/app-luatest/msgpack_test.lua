@@ -229,6 +229,16 @@ g.test_object_encode_decode = function()
         }):decode(), {foo = {123}, bar = {456}})
 end
 
+g.test_encode_decode_ulid = function()
+    -- encode/decode ulid
+    local ulid = require('ulid')
+    for _ = 1, 10 do
+        local src = ulid.new()
+        local res = msgpack.decode(msgpack.encode(src))
+        t.assert_equals(src, res)
+    end
+end
+
 g.test_object_from_raw = function()
     local o = {foo = 'bar'}
     local mp
@@ -642,6 +652,10 @@ g_error_details.test_error_details = function(cg)
     check_error('\xc7\x04\x06\xc0\xc0\xc0\xc0', {
         message = 'invalid extension', offset = 3, ext_len = 4, ext_type = 6,
         prev = {message = 'cannot unpack interval'},
+    })
+    check_error('\xc7\x04\x09\xc0\xc0\xc0\xc0', {
+        message = 'invalid extension', offset = 3, ext_len = 4, ext_type = 9,
+        prev = {message = 'cannot unpack ulid'},
     })
     check_error('\xc7\x02\x03\x91\xc1', {
         message = 'invalid extension', offset = 3, ext_len = 2, ext_type = 3,

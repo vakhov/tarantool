@@ -40,6 +40,7 @@
 #include "core/diag.h"
 #include "core/fiber.h"
 #include "core/say.h"
+#include "core/tt_ulid.h"
 #include "core/tt_uuid.h"
 #include "lj_trace.h"
 #include "lua/alloc.h"
@@ -56,6 +57,7 @@ static uint32_t CTID_STRUCT_IBUF_PTR;
 uint32_t CTID_CHAR_PTR;
 uint32_t CTID_CONST_CHAR_PTR;
 uint32_t CTID_VARBINARY;
+uint32_t CTID_ULID;
 uint32_t CTID_UUID;
 uint32_t CTID_DATETIME = 0;
 uint32_t CTID_INTERVAL = 0;
@@ -212,10 +214,38 @@ luaT_tovarbinary(struct lua_State *L, int index, uint32_t *len)
 	return cdataptr(cd);
 }
 
+struct tt_ulid *
+luaT_newulid(struct lua_State *L)
+{
+    struct tt_ulid *u = (struct tt_ulid *)luaL_pushcdata(L, CTID_ULID);
+    memset(u, 0, sizeof(*u));
+    return u;
+}
+
 struct tt_uuid *
 luaT_newuuid(struct lua_State *L)
 {
 	return luaL_pushcdata(L, CTID_UUID);
+}
+
+struct tt_ulid *
+luaT_pushulid(struct lua_State *L, const struct tt_ulid *ulid)
+{
+	struct tt_ulid *res = luaT_newulid(L);
+	memcpy(res, ulid, sizeof(struct tt_ulid));
+	return res;
+}
+
+void
+luaT_pushulidstr(struct lua_State *L, const struct tt_ulid *ulid)
+{
+	/*
+	 * Do not use a global buffer. It might be overwritten if GC starts
+	 * working.
+	 */
+	char str[ULID_STR_LEN + 1];
+	tt_ulid_to_string(ulid, str);
+	lua_pushlstring(L, str, ULID_STR_LEN);
 }
 
 struct tt_uuid *
@@ -1047,7 +1077,11 @@ tarantool_lua_utils_init(struct lua_State *L)
 				  "uint8_t node[6];"
 			  "};");
 	assert(rc == 0);
+	rc = luaL_cdef(L, "struct tt_ulid { uint8_t bytes[16]; };");
+	assert(rc == 0);
 	(void) rc;
+	CTID_ULID = luaL_ctypeid(L, "struct tt_ulid");
+	assert(CTID_ULID != 0);
 	CTID_UUID = luaL_ctypeid(L, "struct tt_uuid");
 	assert(CTID_UUID != 0);
 

@@ -39,6 +39,7 @@
 
 #include "lib/core/decimal.h"
 #include "mp_extension_types.h"
+#include "tt_ulid.h"
 #include "tt_uuid.h"
 
 #include "serialize_lua.h"
@@ -155,6 +156,7 @@ static const char *mp_type_names[] = {
 static const char *mp_ext_type_names[] = {
 	__gen_mp_name(MP_DECIMAL),
 	__gen_mp_name(MP_UUID),
+	__gen_mp_name(MP_ULID),
 	__gen_mp_name(MP_ERROR),
 };
 #undef __gen_mp_name
@@ -854,6 +856,11 @@ dump_node(struct lua_dumper *d, struct node *nd, int indent)
 			nd->mask |= NODE_QUOTE;
 			str = tt_uuid_str(field->uuidval);
 			len = UUID_STR_LEN;
+			break;
+		case MP_ULID:
+			nd->mask |= NODE_QUOTE;
+			str = tt_ulid_str(field->ulidval);
+			len = ULID_STR_LEN;
 			break;
 		case MP_DATETIME:
 			nd->mask |= NODE_QUOTE;

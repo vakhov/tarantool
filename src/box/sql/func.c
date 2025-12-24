@@ -1104,6 +1104,30 @@ func_uuid(struct sql_context *ctx, int argc, const struct Mem *argv)
 	mem_set_uuid(ctx->pOut, &uuid);
 }
 
+/**
+ * Implementation of the ULID() function.
+ *
+ * Returns a newly generated ULID value.
+ */
+static void
+func_ulid(struct sql_context *ctx, int argc, const struct Mem *argv)
+{
+	(void)argv;
+
+	/* For symmetry with UUID(), keep NULL-propagation pattern if arg exists. */
+	if (argc == 1) {
+		if (mem_is_null(&argv[0]))
+			return;
+		diag_set(ClientError, ER_UNSUPPORTED, "Function ULID",
+			 "arguments");
+		ctx->is_aborted = true;
+		return;
+	}
+	struct tt_ulid u;
+	tt_ulid_create(&u);           /* у тебя генератор уже есть в C-части ULID */
+	mem_set_ulid(ctx->pOut, &u);  /* нужен mem_set_ulid(), аналог mem_set_uuid() */
+}
+
 /** Implementation of the VERSION() function. */
 static void
 func_version(struct sql_context *ctx, int argc, const struct Mem *argv)
@@ -1526,6 +1550,12 @@ quoteFunc(struct sql_context *context, int argc, const struct Mem *argv)
 		mem_copy_str(context->pOut, buf, UUID_STR_LEN);
 		break;
 	}
+	case MEM_TYPE_ULID: {
+		char buf[ULID_STR_LEN + 1];
+		tt_ulid_to_string(&argv[0].u.ulid, &buf[0]);
+		mem_copy_str(context->pOut, buf, ULID_STR_LEN);
+		break;
+	}
 	case MEM_TYPE_DATETIME: {
 		char buf[DT_TO_STRING_BUFSIZE];
 		uint32_t len = datetime_to_string(&context->pOut->u.dt, buf,
@@ -1841,6 +1871,7 @@ static struct sql_func_dictionary dictionaries[] = {
 	{"UPPER", 1, 1, SQL_FUNC_DERIVEDCOLL | SQL_FUNC_NEEDCOLL, true, 0,
 	 NULL},
 	{"UUID", 0, 1, 0, false, 0, NULL},
+	{"ULID", 0, 1, 0, false, 0, NULL},
 	{"VERSION", 0, 0, 0, true, 0, NULL},
 	{"ZEROBLOB", 1, 1, 0, true, 0, NULL},
 };
@@ -1909,6 +1940,8 @@ static struct sql_func_definition definitions[] = {
 	 func_greatest_least, NULL},
 	{"GREATEST", -1, {FIELD_TYPE_UUID}, FIELD_TYPE_UUID,
 	 func_greatest_least, NULL},
+	 {"GREATEST", -1, {FIELD_TYPE_ULID}, FIELD_TYPE_ULID,
+	 func_greatest_least, NULL},
 	{"GREATEST", -1, {FIELD_TYPE_STRING}, FIELD_TYPE_STRING,
 	 func_greatest_least, NULL},
 	{"GREATEST", -1, {FIELD_TYPE_SCALAR}, FIELD_TYPE_SCALAR,
@@ -1939,6 +1972,8 @@ static struct sql_func_definition definitions[] = {
 	 func_greatest_least, NULL},
 	{"LEAST", -1, {FIELD_TYPE_UUID}, FIELD_TYPE_UUID,
 	 func_greatest_least, NULL},
+	 {"LEAST", -1, {FIELD_TYPE_ULID}, FIELD_TYPE_ULID,
+	 func_greatest_least, NULL},
 	{"LEAST", -1, {FIELD_TYPE_STRING}, FIELD_TYPE_STRING,
 	 func_greatest_least, NULL},
 	{"LEAST", -1, {FIELD_TYPE_SCALAR}, FIELD_TYPE_SCALAR,
@@ -1966,6 +2001,7 @@ static struct sql_func_definition definitions[] = {
 	{"MAX", 1, {FIELD_TYPE_VARBINARY}, FIELD_TYPE_VARBINARY, step_minmax,
 	 NULL},
 	{"MAX", 1, {FIELD_TYPE_UUID}, FIELD_TYPE_UUID, step_minmax, NULL},
+	{"MAX", 1, {FIELD_TYPE_ULID}, FIELD_TYPE_ULID, step_minmax, NULL},
 	{"MAX", 1, {FIELD_TYPE_STRING}, FIELD_TYPE_STRING, step_minmax, NULL},
 	{"MAX", 1, {FIELD_TYPE_SCALAR}, FIELD_TYPE_SCALAR, step_minmax, NULL},
 
@@ -1976,6 +2012,7 @@ static struct sql_func_definition definitions[] = {
 	{"MIN", 1, {FIELD_TYPE_VARBINARY}, FIELD_TYPE_VARBINARY, step_minmax,
 	 NULL},
 	{"MIN", 1, {FIELD_TYPE_UUID}, FIELD_TYPE_UUID, step_minmax, NULL},
+	{"MIN", 1, {FIELD_TYPE_ULID}, FIELD_TYPE_ULID, step_minmax, NULL},
 	{"MIN", 1, {FIELD_TYPE_STRING}, FIELD_TYPE_STRING, step_minmax, NULL},
 	{"MIN", 1, {FIELD_TYPE_SCALAR}, FIELD_TYPE_SCALAR, step_minmax, NULL},
 	{"NOW", 0, {}, FIELD_TYPE_DATETIME, func_now, NULL},
@@ -1997,6 +2034,8 @@ static struct sql_func_definition definitions[] = {
 	{"NULLIF", 2, {FIELD_TYPE_DECIMAL, field_type_MAX},
 	 FIELD_TYPE_DECIMAL, func_nullif, NULL},
 	{"NULLIF", 2, {FIELD_TYPE_UUID, field_type_MAX}, FIELD_TYPE_UUID,
+	 func_nullif, NULL},
+	 {"NULLIF", 2, {FIELD_TYPE_ULID, field_type_MAX}, FIELD_TYPE_ULID,
 	 func_nullif, NULL},
 	{"NULLIF", 2, {FIELD_TYPE_DATETIME, field_type_MAX},
 	 FIELD_TYPE_DATETIME, func_nullif, NULL},
@@ -2070,6 +2109,8 @@ static struct sql_func_definition definitions[] = {
 	 NULL},
 	{"UUID", 0, {}, FIELD_TYPE_UUID, func_uuid, NULL},
 	{"UUID", 1, {FIELD_TYPE_INTEGER}, FIELD_TYPE_UUID, func_uuid, NULL},
+	{"ULID", 0, {}, FIELD_TYPE_ULID, func_ulid, NULL},
+	{"ULID", 1, {FIELD_TYPE_INTEGER}, FIELD_TYPE_ULID, func_ulid, NULL},
 	{"VERSION", 0, {}, FIELD_TYPE_STRING, func_version, NULL},
 	{"ZEROBLOB", 1, {FIELD_TYPE_INTEGER}, FIELD_TYPE_VARBINARY,
 	 func_zeroblob, NULL},

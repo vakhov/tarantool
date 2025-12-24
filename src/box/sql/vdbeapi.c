@@ -483,6 +483,15 @@ sql_bind_map_static(struct Vdbe *vdbe, int i, const char *str, uint32_t size)
 }
 
 int
+sql_bind_ulid(struct Vdbe *p, int i, const struct tt_ulid *ulid)
+{
+	if (vdbeUnbind(p, i) != 0 || sql_bind_type(p, i, "ulid") != 0)
+		return -1;
+	mem_set_ulid(&p->aVar[i - 1], ulid);
+	return 0;
+}
+
+int
 sql_bind_uuid(struct Vdbe *p, int i, const struct tt_uuid *uuid)
 {
 	if (vdbeUnbind(p, i) != 0 || sql_bind_type(p, i, "uuid") != 0)

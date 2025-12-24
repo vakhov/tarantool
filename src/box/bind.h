@@ -43,6 +43,7 @@ extern "C" {
 #include "core/decimal.h"
 #include "mp_extension_types.h"
 #include "tt_uuid.h"
+#include "tt_ulid.h"
 #include "datetime.h"
 
 struct Vdbe;
@@ -74,6 +75,7 @@ struct sql_bind {
 		/** For string or blob. */
 		const char *s;
 		struct tt_uuid uuid;
+		struct tt_ulid ulid;
 		decimal_t dec;
 		/** DATETIME value. */
 		struct datetime dt;

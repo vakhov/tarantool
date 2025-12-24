@@ -58,6 +58,7 @@ extern "C" {
 #include "lua/error.h"
 
 struct lua_State;
+struct tt_ulid;
 struct tt_uuid;
 struct interval;
 
@@ -263,6 +264,7 @@ struct luaL_field {
 		/* Array or map. */
 		uint32_t size;
 		decimal_t *decval;
+		struct tt_ulid *ulidval;
 		struct tt_uuid *uuidval;
 		struct error *errorval;
 		struct datetime *dateval;

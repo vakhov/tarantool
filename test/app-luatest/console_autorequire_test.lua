@@ -20,6 +20,7 @@ local autorequire_list = {
     'msgpack',
     'popen',
     'uuid',
+    'ulid',
     'varbinary',
     'yaml',
 }

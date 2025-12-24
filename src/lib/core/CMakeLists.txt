@@ -35,6 +35,7 @@ set(core_sources
     iostream.c
     tt_uuid.c
     tt_ulid.c
+    mp_ulid.c
     mp_uuid.c
     mp_datetime.c
     mp_interval.c

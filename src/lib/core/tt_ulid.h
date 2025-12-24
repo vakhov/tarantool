@@ -70,6 +70,13 @@ tt_ulid_from_string(const char *in, struct tt_ulid *u);
 void
 tt_ulid_to_string(const struct tt_ulid *u, char *out);
 
+
+char *
+tt_ulid_str(const struct tt_ulid *uu);
+
+int
+tt_ulid_from_strl(const char *in, size_t len, struct tt_ulid *uu);
+
 /**
  * \brief Compare ULIDs lexicographically.
  *

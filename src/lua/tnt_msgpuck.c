@@ -76,6 +76,18 @@ tnt_mp_sizeof_decimal(const decimal_t *dec)
 }
 
 char *
+tnt_mp_encode_ulid(char *data, const struct tt_ulid *ulid)
+{
+	return mp_encode_ulid(data, ulid);
+}
+
+uint32_t
+tnt_mp_sizeof_ulid(void)
+{
+	return mp_sizeof_ulid();
+}
+
+char *
 tnt_mp_encode_uuid(char *data, const struct tt_uuid *uuid)
 {
 	return mp_encode_uuid(data, uuid);

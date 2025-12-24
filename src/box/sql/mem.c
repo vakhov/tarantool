@@ -47,6 +47,7 @@
 #include "mp_interval.h"
 #include "mp_datetime.h"
 #include "mp_decimal.h"
+#include "mp_ulid.h"
 #include "mp_uuid.h"
 #include "mp_util.h"
 
@@ -81,6 +82,7 @@ enum mem_class {
 	MEM_CLASS_BIN,
 	MEM_CLASS_UUID,
 	MEM_CLASS_DATETIME,
+	MEM_CLASS_ULID,
 	mem_class_max,
 };
 
@@ -101,6 +103,8 @@ mem_type_class(enum mem_type type)
 		return MEM_CLASS_BIN;
 	case MEM_TYPE_BOOL:
 		return MEM_CLASS_BOOL;
+	case MEM_TYPE_ULID:
+		return MEM_CLASS_ULID;
 	case MEM_TYPE_UUID:
 		return MEM_CLASS_UUID;
 	case MEM_TYPE_DATETIME:
@@ -114,6 +118,8 @@ mem_type_class(enum mem_type type)
 bool
 mem_is_field_compatible(const struct Mem *mem, enum field_type type)
 {
+	if (mem->type == MEM_TYPE_ULID)
+		return (field_ext_type[type] & (1U << MP_ULID)) != 0;
 	if (mem->type == MEM_TYPE_UUID)
 		return (field_ext_type[type] & (1U << MP_UUID)) != 0;
 	if (mem->type == MEM_TYPE_DEC)
@@ -159,6 +165,9 @@ mem_snprintf(char *buf, size_t size, const struct Mem *mem)
 	case MEM_TYPE_MAP:
 	case MEM_TYPE_ARRAY:
 		res = mp_snprint(buf, size, mem->z);
+		break;
+	case MEM_TYPE_ULID:
+		res = snprintf(buf, size, "%s", tt_ulid_str(&mem->u.ulid));
 		break;
 	case MEM_TYPE_UUID:
 		res = snprintf(buf, size, "%s", tt_uuid_str(&mem->u.uuid));
@@ -242,6 +251,8 @@ mem_type_class_to_str(const struct Mem *mem)
 		return "varbinary";
 	case MEM_TYPE_BOOL:
 		return "boolean";
+	case MEM_TYPE_ULID:
+		return "ulid";
 	case MEM_TYPE_UUID:
 		return "uuid";
 	case MEM_TYPE_ARRAY:
@@ -368,6 +379,15 @@ mem_set_dec(struct Mem *mem, const decimal_t *d)
 	mem_clear(mem);
 	mem->u.d = *d;
 	mem->type = MEM_TYPE_DEC;
+	assert(mem->flags == 0);
+}
+
+void
+mem_set_ulid(struct Mem *mem, const struct tt_ulid *ulid)
+{
+	mem_clear(mem);
+	mem->u.ulid = *ulid;
+	mem->type = MEM_TYPE_ULID;
 	assert(mem->flags == 0);
 }
 
@@ -761,6 +781,17 @@ str_to_bin(struct Mem *mem)
 }
 
 static inline int
+str_to_ulid(struct Mem *mem)
+{
+	assert(mem->type == MEM_TYPE_STR);
+	struct tt_ulid ulid;
+	if (tt_ulid_from_strl(mem->z, mem->n, &ulid) != 0)
+		return -1;
+	mem_set_ulid(mem, &ulid);
+	return 0;
+}
+
+static inline int
 str_to_uuid(struct Mem *mem)
 {
 	assert(mem->type == MEM_TYPE_STR);
@@ -804,6 +835,16 @@ bin_to_str(struct Mem *mem)
 	assert(mem->type == MEM_TYPE_BIN);
 	mem->type = MEM_TYPE_STR;
 	mem->flags &= ~(MEM_Scalar | MEM_Any);
+	return 0;
+}
+
+static inline int
+bin_to_ulid(struct Mem *mem)
+{
+	assert(mem->type == MEM_TYPE_BIN);
+	if (mem->n != ULID_LEN)
+		return -1;
+	mem_set_ulid(mem, (struct tt_ulid *)mem->z);
 	return 0;
 }
 
@@ -1267,6 +1308,16 @@ bool_to_str0(struct Mem *mem)
 }
 
 static inline int
+ulid_to_str0(struct Mem *mem)
+{
+	assert(mem->type == MEM_TYPE_ULID);
+	char buf[ULID_STR_LEN + 1];
+	tt_ulid_to_string(&mem->u.ulid, &buf[0]);
+	mem_copy_str0(mem, &buf[0]);
+	return 0;
+}
+
+static inline int
 uuid_to_str0(struct Mem *mem)
 {
 	assert(mem->type == MEM_TYPE_UUID);
@@ -1299,6 +1350,14 @@ interval_to_str0(struct Mem *mem)
 					DT_IVAL_TO_STRING_BUFSIZE);
 	assert(len == strlen(buf));
 	mem_copy_str(mem, buf, len);
+	return 0;
+}
+
+static inline int
+ulid_to_bin(struct Mem *mem)
+{
+	assert(mem->type == MEM_TYPE_ULID);
+	mem_copy_bin(mem, (char *)&mem->u.ulid, ULID_LEN);
 	return 0;
 }
 
@@ -1419,6 +1478,8 @@ mem_to_str(struct Mem *mem)
 		return bool_to_str0(mem);
 	case MEM_TYPE_BIN:
 		return bin_to_str(mem);
+	case MEM_TYPE_ULID:
+		return ulid_to_str0(mem);
 	case MEM_TYPE_UUID:
 		return uuid_to_str0(mem);
 	case MEM_TYPE_DEC:
@@ -1475,6 +1536,8 @@ mem_cast_explicit(struct Mem *mem, enum field_type type)
 			mem->flags &= ~(MEM_Scalar | MEM_Any);
 			return 0;
 		}
+		if (mem->type == MEM_TYPE_ULID)
+			return ulid_to_bin(mem);
 		if (mem->type == MEM_TYPE_UUID)
 			return uuid_to_bin(mem);
 		return -1;
@@ -1496,6 +1559,16 @@ mem_cast_explicit(struct Mem *mem, enum field_type type)
 		default:
 			return -1;
 		}
+	case FIELD_TYPE_ULID:
+		if (mem->type == MEM_TYPE_ULID) {
+			mem->flags = 0;
+			return 0;
+		}
+		if (mem->type == MEM_TYPE_STR)
+			return str_to_ulid(mem);
+		if (mem->type == MEM_TYPE_BIN)
+			return bin_to_ulid(mem);
+		return -1;
 	case FIELD_TYPE_UUID:
 		if (mem->type == MEM_TYPE_UUID) {
 			mem->flags = 0;
@@ -1653,6 +1726,11 @@ mem_cast_implicit(struct Mem *mem, enum field_type type)
 			return -1;
 		mem->flags |= MEM_Scalar;
 		mem->flags &= ~(MEM_Number | MEM_Any);
+		return 0;
+	case FIELD_TYPE_ULID:
+		if (mem->type != MEM_TYPE_ULID)
+			return -1;
+		mem->flags = 0;
 		return 0;
 	case FIELD_TYPE_UUID:
 		if (mem->type != MEM_TYPE_UUID)
@@ -2549,6 +2627,13 @@ mem_cmp_str(const struct Mem *a, const struct Mem *b, const struct coll *coll)
 }
 
 static int
+mem_cmp_ulid(const struct Mem *a, const struct Mem *b)
+{
+	assert((a->type & b->type & MEM_TYPE_ULID) != 0);
+	return memcmp(&a->u.ulid, &b->u.ulid, ULID_LEN);
+}
+
+static int
 mem_cmp_uuid(const struct Mem *a, const struct Mem *b)
 {
 	assert((a->type & b->type & MEM_TYPE_UUID) != 0);
@@ -2582,6 +2667,8 @@ mem_cmp_scalar(const struct Mem *a, const struct Mem *b,
 		return mem_cmp_str(a, b, coll);
 	case MEM_CLASS_BIN:
 		return mem_cmp_bin(a, b);
+	case MEM_CLASS_ULID:
+		return mem_cmp_ulid(a, b);
 	case MEM_CLASS_UUID:
 		return mem_cmp_uuid(a, b);
 	case MEM_CLASS_DATETIME:
@@ -2645,7 +2732,12 @@ mem_cmp_msgpack(const struct Mem *a, const char **b, int *result,
 		int8_t type;
 		const char *buf = *b;
 		uint32_t len = mp_decode_extl(b, &type);
-		if (type == MP_UUID) {
+		if (type == MP_ULID) {
+			assert(len == ULID_LEN);
+			mem.type = MEM_TYPE_ULID;
+			VERIFY(ulid_unpack(b, len, &mem.u.ulid) != NULL);
+			break;
+		} else if (type == MP_UUID) {
 			assert(len == UUID_LEN);
 			mem.type = MEM_TYPE_UUID;
 			VERIFY(uuid_unpack(b, len, &mem.u.uuid) != NULL);
@@ -2721,6 +2813,9 @@ mem_cmp(const struct Mem *a, const struct Mem *b, int *result,
 	case MEM_CLASS_BIN:
 		*result = mem_cmp_bin(a, b);
 		break;
+	case MEM_CLASS_ULID:
+		*result = mem_cmp_ulid(a, b);
+		break;
 	case MEM_CLASS_UUID:
 		*result = mem_cmp_uuid(a, b);
 		break;
@@ -2761,6 +2856,8 @@ mem_type_to_str(const struct Mem *p)
 		return "varbinary";
 	case MEM_TYPE_BOOL:
 		return "boolean";
+	case MEM_TYPE_ULID:
+		return "ulid";
 	case MEM_TYPE_UUID:
 		return "uuid";
 	case MEM_TYPE_DEC:
@@ -2798,6 +2895,7 @@ mem_mp_type(const struct Mem *mem)
 	case MEM_TYPE_DOUBLE:
 		return MP_DOUBLE;
 	case MEM_TYPE_DEC:
+	case MEM_TYPE_ULID:
 	case MEM_TYPE_UUID:
 	case MEM_TYPE_DATETIME:
 	case MEM_TYPE_INTERVAL:
@@ -2953,7 +3051,13 @@ mem_from_mp_ephemeral(struct Mem *mem, const char *buf, uint32_t *len)
 		int8_t type;
 		const char *svp = buf;
 		uint32_t size = mp_decode_extl(&buf, &type);
-		if (type == MP_UUID) {
+		if (type == MP_ULID) {
+			assert(size == ULID_LEN);
+			VERIFY(ulid_unpack(&buf, size, &mem->u.ulid) != NULL);
+			mem->type = MEM_TYPE_ULID;
+			mem->flags = 0;
+			break;
+		} else if (type == MP_UUID) {
 			assert(size == UUID_LEN);
 			VERIFY(uuid_unpack(&buf, size, &mem->u.uuid) != NULL);
 			mem->type = MEM_TYPE_UUID;
@@ -3097,6 +3201,9 @@ mem_to_mpstream(const struct Mem *var, struct mpstream *stream)
 	case MEM_TYPE_BOOL:
 		mpstream_encode_bool(stream, var->u.b);
 		return;
+	case MEM_TYPE_ULID:
+		mpstream_encode_ulid(stream, &var->u.ulid);
+		return;
 	case MEM_TYPE_UUID:
 		mpstream_encode_uuid(stream, &var->u.uuid);
 		return;
@@ -3174,9 +3281,9 @@ mem_encode_map(const struct Mem *mems, uint32_t count, uint32_t *size,
 		const struct Mem *value = &mems[2 * i + 1];
 		if (mem_is_metatype(key) ||
 		    (key->type & (MEM_TYPE_UINT | MEM_TYPE_INT | MEM_TYPE_UUID |
-				  MEM_TYPE_STR)) == 0) {
+				  MEM_TYPE_STR | MEM_TYPE_ULID)) == 0) {
 			diag_set(ClientError, ER_SQL_TYPE_MISMATCH,
-				 mem_str(key), "integer, string or uuid");
+				 mem_str(key), "integer, string, uuid or ulid");
 			goto error;
 		}
 		mem_to_mpstream(key, &stream);
@@ -3321,6 +3428,9 @@ port_vdbemem_dump_lua(struct port *base, struct lua_State *L,
 			break;
 		case MEM_TYPE_BOOL:
 			lua_pushboolean(L, mem->u.b);
+			break;
+		case MEM_TYPE_ULID:
+			luaT_pushulid(L, &mem->u.ulid);
 			break;
 		case MEM_TYPE_UUID:
 			luaT_pushuuid(L, &mem->u.uuid);
@@ -3483,7 +3593,9 @@ port_lua_get_vdbemem(struct port *base, uint32_t *size)
 			break;
 		}
 		case MP_EXT: {
-			if (field.ext_type == MP_UUID) {
+			if (field.ext_type == MP_ULID) {
+				mem_set_ulid(&val[i], field.ulidval);
+			} else if (field.ext_type == MP_UUID) {
 				mem_set_uuid(&val[i], field.uuidval);
 			} else if (field.ext_type == MP_DECIMAL) {
 				mem_set_dec(&val[i], field.decval);
@@ -3603,7 +3715,13 @@ port_c_get_vdbemem(struct port *base, uint32_t *size)
 			str = data;
 			int8_t type;
 			len = mp_decode_extl(&data, &type);
-			if (type == MP_UUID) {
+			if (type == MP_ULID) {
+				assert(len == ULID_LEN);
+				struct tt_ulid *ulid = &val[i].u.ulid;
+				VERIFY(ulid_unpack(&data, len, ulid) != NULL);
+				val[i].type = MEM_TYPE_ULID;
+				break;
+			} else if (type == MP_UUID) {
 				assert(len == UUID_LEN);
 				struct tt_uuid *uuid = &val[i].u.uuid;
 				VERIFY(uuid_unpack(&data, len, uuid) != NULL);

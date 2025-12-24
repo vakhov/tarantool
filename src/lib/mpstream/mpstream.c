@@ -14,6 +14,7 @@
 #include "diag.h"
 #include "msgpuck.h"
 #include "mp_decimal.h"
+#include "mp_ulid.h"
 #include "mp_uuid.h"
 #include "mp_datetime.h"
 #include "mp_interval.h"
@@ -176,6 +177,16 @@ mpstream_encode_decimal(struct mpstream *stream, const decimal_t *val)
 	if (data == NULL)
 		return;
 	char *pos = mp_encode_decimal(data, val);
+	mpstream_advance(stream, pos - data);
+}
+
+void
+mpstream_encode_ulid(struct mpstream *stream, const struct tt_ulid *ulid)
+{
+	char *data = mpstream_reserve(stream, mp_sizeof_ulid());
+	if (data == NULL)
+		return;
+	char *pos = mp_encode_ulid(data, ulid);
 	mpstream_advance(stream, pos - data);
 }
 

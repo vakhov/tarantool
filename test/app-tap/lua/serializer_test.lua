@@ -203,6 +203,14 @@ local function test_decimal(test, s)
     rt(test, s, decimal.new('-1234567891234567890.0987654321987654321'), 'cdata')
 end
 
+local function test_ulid(test, s)
+    local ulid = require('ulid')
+    test:plan(2)
+
+    rt(test, s, ulid.new(), 'cdata')
+end
+
+
 local function test_uuid(test, s)
     local uuid = require('uuid')
     test:plan(2)
@@ -554,6 +562,7 @@ return {
     test_table = test_table;
     test_ucdata = test_ucdata;
     test_decimal = test_decimal;
+    test_ulid = test_ulid;
     test_uuid = test_uuid;
     test_datetime = test_datetime;
     test_depth = test_depth;

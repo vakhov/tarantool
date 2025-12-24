@@ -502,6 +502,7 @@ function M.initial_env()
             msgpack   = require('msgpack'),
             popen     = require('popen'),
             uuid      = require('uuid'),
+            ulid      = require('ulid'),
             varbinary = require('varbinary'),
             yaml      = require('yaml'),
         }

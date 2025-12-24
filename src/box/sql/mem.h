@@ -32,6 +32,7 @@
 #include "box/field_def.h"
 #include "datetime.h"
 #include "core/decimal.h"
+#include "tt_ulid.h"
 #include "tt_uuid.h"
 
 struct sql;
@@ -57,6 +58,7 @@ enum mem_type {
 	MEM_TYPE_INVALID	= 1 << 13,
 	MEM_TYPE_FRAME		= 1 << 14,
 	MEM_TYPE_PTR		= 1 << 15,
+	MEM_TYPE_ULID		= 1 << 16,
 };
 
 /*
@@ -77,6 +79,7 @@ struct Mem {
 		 */
 		struct func *func;
 		struct VdbeFrame *pFrame;	/* Used when flags==MEM_Frame */
+		struct tt_ulid ulid;
 		struct tt_uuid uuid;
 		decimal_t d;
 		/** DATETIME value. */
@@ -359,6 +362,10 @@ mem_set_bool(struct Mem *mem, bool value);
 /** Clear MEM and set it to DOUBLE. */
 void
 mem_set_double(struct Mem *mem, double value);
+
+/** Clear MEM and set it to ULID. */
+void
+mem_set_ulid(struct Mem *mem, const struct tt_ulid *ulid);
 
 /** Clear MEM and set it to UUID. */
 void

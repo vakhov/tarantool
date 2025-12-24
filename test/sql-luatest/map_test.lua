@@ -107,7 +107,18 @@ g.test_map_1_11 = function()
     end)
 end
 
--- Make sure MAP() accepts only INTEGER, STRING and UUID as keys.
+g.test_map_1_12 = function()
+    g.server:exec(function()
+        local ulid = require('ulid')
+        local sql = [[SELECT {'a' : ]]..
+                    [[CAST('06DMCVR9DNF7FRYC6JFR94JMKR' AS ULID)};]]
+        local res = {a = ulid.fromstr('06DMCVR9DNF7FRYC6JFR94JMKR')}
+        t.assert_equals(box.execute(sql).rows[1][1], res)
+    end)
+end
+
+
+-- Make sure MAP() accepts only INTEGER, STRING, UUID and ULID as keys.
 g.test_map_2_1 = function()
     g.server:exec(function()
         local sql = [[SELECT {123 : 123};]]
@@ -119,7 +130,7 @@ end
 g.test_map_2_2 = function()
     g.server:exec(function()
         local sql = [[SELECT {123.1 : 123};]]
-        local res = [[Only integer, string and uuid can be keys in map]]
+        local res = [[Only integer, string, uuid and ulid can be keys in map]]
         local _, err = box.execute(sql)
         t.assert_equals(err.message, res)
     end)
@@ -128,7 +139,7 @@ end
 g.test_map_2_3 = function()
     g.server:exec(function()
         local sql = [[SELECT {123.1e0 : 123};]]
-        local res = [[Only integer, string and uuid can be keys in map]]
+        local res = [[Only integer, string, uuid and ulid can be keys in map]]
         local _, err = box.execute(sql)
         t.assert_equals(err.message, res)
     end)
@@ -137,7 +148,7 @@ end
 g.test_map_2_4 = function()
     g.server:exec(function()
         local sql = [[SELECT {CAST(123 AS NUMBER) : 123};]]
-        local res = [[Only integer, string and uuid can be keys in map]]
+        local res = [[Only integer, string, uuid and ulid can be keys in map]]
         local _, err = box.execute(sql)
         t.assert_equals(err.message, res)
     end)
@@ -154,7 +165,7 @@ end
 g.test_map_2_6 = function()
     g.server:exec(function()
         local sql = [[SELECT {x'313233' : 123};]]
-        local res = [[Only integer, string and uuid can be keys in map]]
+        local res = [[Only integer, string, uuid and ulid can be keys in map]]
         local _, err = box.execute(sql)
         t.assert_equals(err.message, res)
     end)
@@ -163,7 +174,7 @@ end
 g.test_map_2_7 = function()
     g.server:exec(function()
         local sql = [[SELECT {true : 123};]]
-        local res = [[Only integer, string and uuid can be keys in map]]
+        local res = [[Only integer, string, uuid and ulid can be keys in map]]
         local _, err = box.execute(sql)
         t.assert_equals(err.message, res)
     end)
@@ -172,7 +183,7 @@ end
 g.test_map_2_8 = function()
     g.server:exec(function()
         local sql = [[SELECT {CAST(123 AS SCALAR) : 123};]]
-        local res = [[Only integer, string and uuid can be keys in map]]
+        local res = [[Only integer, string, uuid and ulid can be keys in map]]
         local _, err = box.execute(sql)
         t.assert_equals(err.message, res)
     end)
@@ -192,7 +203,7 @@ end
 g.test_map_2_10 = function()
     g.server:exec(function()
         local sql = [[SELECT {[1, 2, 3]: 123};]]
-        local res = [[Only integer, string and uuid can be keys in map]]
+        local res = [[Only integer, string, uuid and ulid can be keys in map]]
         local _, err = box.execute(sql)
         t.assert_equals(err.message, res)
     end)
@@ -201,9 +212,19 @@ end
 g.test_map_2_11 = function()
     g.server:exec(function()
         local sql = [[SELECT {{'a': 1, 'b' : 2, 'c' : 3}: 123};]]
-        local res = [[Only integer, string and uuid can be keys in map]]
+        local res = [[Only integer, string, uuid and ulid can be keys in map]]
         local _, err = box.execute(sql)
         t.assert_equals(err.message, res)
+    end)
+end
+
+g.test_map_2_12 = function()
+    g.server:exec(function()
+        local ulid = require('ulid')
+        local sql = [[SELECT {CAST('06DMCVRZATF0PS8D26QX638BTC' AS ULID) : 123};]]
+        local res = ulid.fromstr('06DMCVRZATF0PS8D26QX638BTC')
+        local key, _ = next(box.execute(sql).rows[1][1])
+        t.assert_equals(key, res)
     end)
 end
 

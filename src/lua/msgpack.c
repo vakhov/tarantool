@@ -48,6 +48,7 @@
 #include "core/tweaks.h"
 #include "lua/decimal.h" /* luaT_newdecimal() */
 #include "mp_extension_types.h"
+#include "mp_ulid.h" /* mp_decode_ulid() */
 #include "mp_uuid.h" /* mp_decode_uuid() */
 #include "mp_datetime.h"
 #include "mp_interval.h"
@@ -337,6 +338,9 @@ restart: /* used by MP_EXT of unidentified subtype */
 		case MP_DECIMAL:
 			mpstream_encode_decimal(stream, field->decval);
 			break;
+		case MP_ULID:
+			mpstream_encode_ulid(stream, field->ulidval);
+			break;
 		case MP_UUID:
 			mpstream_encode_uuid(stream, field->uuidval);
 			break;
@@ -499,6 +503,12 @@ luamp_decode_with_ctx(struct lua_State *L, struct luaL_serializer *cfg,
 		{
 			decimal_t *dec = luaT_newdecimal(L);
 			VERIFY(decimal_unpack(data, len, dec) != NULL);
+			return;
+		}
+		case MP_ULID:
+		{
+			struct tt_ulid *ulid = luaT_newulid(L);
+			VERIFY(ulid_unpack(data, len, ulid) != NULL);
 			return;
 		}
 		case MP_UUID:

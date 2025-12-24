@@ -49,11 +49,12 @@
 
 #include "lua/utils.h"
 #include "lua/serializer.h"
-#include "mp_extension_types.h" /* MP_DECIMAL, MP_UUID */
+#include "mp_extension_types.h" /* MP_DECIMAL, MP_UUID, MP_ULID */
 #include "diag.h"
 #include "tt_static.h"
 #include "core/datetime.h"
 #include "cord_buf.h"
+#include "tt_ulid.h" /* tt_ulid_to_string(), ULID_STR_LEN */
 #include "tt_uuid.h" /* tt_uuid_to_string(), UUID_STR_LEN */
 
 typedef enum {
@@ -405,6 +406,9 @@ static void json_append_data(lua_State *l, struct luaL_serializer *cfg,
         case MP_UUID:
             return json_append_string(cfg, json, tt_uuid_str(field.uuidval),
                                       UUID_STR_LEN);
+        case MP_ULID:
+            return json_append_string(cfg, json, tt_ulid_str(field.ulidval),
+                                      ULID_STR_LEN);
         case MP_ERROR:
         {
             const char *str = field.errorval->errmsg;

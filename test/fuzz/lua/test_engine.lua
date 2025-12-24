@@ -43,6 +43,7 @@ local datetime = require('datetime')
 local decimal = require('decimal')
 local msgpack = require('msgpack')
 local uuid = require('uuid')
+local ulid = require('ulid')
 
 local test_dir_name = 'test_engine_dir'
 local DEFAULT_TEST_DIR = fio.pathjoin(fio.cwd(), test_dir_name)
@@ -303,7 +304,7 @@ end
 -- https://www.tarantool.io/en/doc/latest/concepts/data_model/indexes/#indexes-tree
 -- TODO: support varbinary.
 -- NOTE: scalar type may include nil, boolean, integer, unsigned,
--- number, decimal, string, varbinary, or uuid values. All these
+-- number, decimal, string, varbinary, uuid, or ulid values. All these
 -- datatypes tested separately, except varbinary, so scalar is
 -- unused.
 -- NOTE: map is cannot be indexed, so it is unused.
@@ -361,6 +362,10 @@ local tarantool_type = {
     },
     ['uuid'] = {
         generator = uuid.new,
+        operations = {'=', '!'},
+    },
+    ['ulid'] = {
+        generator = ulid.new,
         operations = {'=', '!'},
     },
     ['int8'] = {
@@ -442,7 +447,7 @@ end
 -- do not have the same name.
 -- The type value may be any of allowed types:
 -- any | unsigned | string | integer | number | varbinary |
--- boolean | double | decimal | uuid | array | map | scalar,
+-- boolean | double | decimal | uuid | ulid | array | map | scalar,
 -- but for creating an index use only indexed fields;
 -- (Optional) The is_nullable boolean value specifies whether
 -- nil can be used as a field value. See also: key_part.is_nullable.
@@ -501,6 +506,7 @@ local tarantool_indices = {
             ['string'] = true,
             ['unsigned'] = true,
             ['uuid'] = true,
+            ['ulid'] = true,
             ['varbinary'] = true,
         },
         is_multipart = true,
@@ -558,6 +564,7 @@ local tarantool_indices = {
             ['string'] = true,
             ['unsigned'] = true,
             ['uuid'] = true,
+            ['ulid'] = true,
             ['varbinary'] = true,
         },
         is_multipart = true,

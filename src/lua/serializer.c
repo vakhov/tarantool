@@ -49,6 +49,7 @@
 
 int luaL_map_metatable_ref = LUA_REFNIL;
 int luaL_array_metatable_ref = LUA_REFNIL;
+extern uint32_t CTID_ULID;
 extern uint32_t CTID_UUID;
 extern uint32_t CTID_DECIMAL;
 
@@ -865,6 +866,9 @@ luaL_tofield(struct lua_State *L, struct luaL_serializer *cfg, int index,
 			if (ctypeid == CTID_DECIMAL) {
 				field->ext_type = MP_DECIMAL;
 				field->decval = (decimal_t *) cdata;
+			} else if (ctypeid == CTID_ULID) {
+				field->ext_type = MP_ULID;
+				field->ulidval = (struct tt_ulid *) cdata;
 			} else if (ctypeid == CTID_UUID) {
 				field->ext_type = MP_UUID;
 				field->uuidval = (struct tt_uuid *) cdata;
